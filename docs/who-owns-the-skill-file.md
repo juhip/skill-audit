@@ -42,17 +42,17 @@ And Atlan's angle shows up right in the example registry. Next to the skill and 
 
 The risk is just as clear. If the vendors add version pinning and org-wide rollout to their own stores, "good enough inside one vendor" beats "neutral but separate." Standards don't win on correctness. They win when the second and third big player adopt them. Right now ai-registry has one company behind it.
 
-## What I'd build next as their PM
+## What I'd build next
 
-Three bets, in order:
+Whoever ends up owning this layer, whether that's Atlan, a model vendor or someone new, I think three moves matter, in this order.
 
-**1. Make drift detection the wedge, not installation.** Installing a skill is a solved-enough problem. "Forty laptops are running an unapproved version of the payments skill" is not. Security and compliance teams will pay for that report long before developers pay for a nicer install command. Lead with the alert, and installation comes along for free.
+**1. Sell the alarm before the installer.** Installing a skill is already easy enough: copy a folder, or use the tools your coding agent ships with. What no company can answer today is "which version of our payments skill is everyone running, and did anyone approve it?" Security and compliance teams worry about that question, and they have budget. Show them the problem first. Once they see it, adopting a registry to fix it is the easy part.
 
-I liked this bet enough to build a small version of it: [skill-audit](https://github.com/juhip/skill-audit). It reads the skills across your repos and reports copies that drifted between tools, same-named skills with different content, links to files that don't exist, and patterns worth a security look. Then it collects the clean ones and hands them to `aireg publish`. Run on my own 70 synced skills, it found 10 exact duplicates I didn't know I had and one piped install worth a second look. Testing it against an aireg project also caught a bug in my own tool: skills installed as links were invisible to the audit. Version 0.1.1 fixes that.
+I built a small version of this to test the idea: [skill-audit](https://github.com/juhip/skill-audit). It scans the skills in your repos and reports copies that drifted apart between tools, skills that share a name but not content, links to files that don't exist, and patterns worth a security look. Then it gathers the clean ones and hands them to `aireg publish`. On my own 70 skills it flagged one piped install worth a second look and 10 duplicate copies left behind by a sync glitch. Testing it against an aireg project also exposed a bug in my own tool: skills installed as links were invisible to the audit. Version 0.1.1 fixes that. It only scans folders on one machine, though. The version a company would pay for sees every laptop.
 
-**2. Ship the MCP server before the catalog API.** The roadmap lists both. Reverse the order. An agent that can query the registry live ("is there an approved skill for refunds, and which version?") skips the install step entirely and works in every MCP-capable agent on day one. A catalog API mostly serves admins. The MCP server serves the agents, and that's where usage happens.
+**2. Let agents ask the registry directly.** A registry has two audiences: admins who manage it, and agents that use what's in it. Build for the agents first. Through MCP, an agent could ask in the middle of a task, "is there an approved skill for refunds, and what's the latest version?" and use it on the spot, with nothing installed ahead of time. Every agent that speaks MCP would work with it from day one. Admins log in now and then. Agents use skills all day. (ai-registry's roadmap lists both an MCP server and an admin-facing catalog API. I'd ship the MCP server first.)
 
-**3. Publish into the vendor stores instead of competing with them.** Let one `aireg publish` push the approved version into Claude's org skills, a Claude Code marketplace, and Cursor at once. The registry stays the source of truth, and the vendor stores become delivery channels. That turns the biggest threat, vendors building their own stores, into distribution.
+**3. Deliver through the vendor stores instead of fighting them.** The biggest threat to any neutral registry is Anthropic, OpenAI and Cursor making their own skill stores good enough. So don't compete with them. Publish into them: one command pushes the approved version into Claude's org skills, a Claude Code marketplace and Cursor. The registry stays the master copy, and each store becomes a delivery channel. Music already works this way. A band uploads an album once, and a distributor sends it to Spotify, Apple Music and YouTube.
 
 ## Verdict
 
