@@ -6,7 +6,7 @@ import os from 'node:os';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 const TOOLS = { '.claude': 'Claude Code', '.codex': 'Codex', '.agents': 'Shared (.agents)', '.cursor': 'Cursor', '.github': 'GitHub Copilot', '.gemini': 'Gemini CLI', '.opencode': 'OpenCode', '.windsurf': 'Windsurf', '.kiro': 'Kiro', '.roo': 'Roo Code' };
 const SKIP = new Set(['node_modules', '.git', '.registry', 'dist', 'build', '.next', '.venv', 'venv', '__pycache__', 'target']);
 const TESTS = new Set(['test', 'tests', '__tests__', 'fixtures', '__fixtures__', 'testdata']);
@@ -43,22 +43,30 @@ export function changedLines(a, b) {
 }
 
 function walk(root, opts) {
-  const skills = [], markets = [], links = [], seen = new Set(), paths = []; let registries = 0;
+  const skills = [], markets = [], links = [], seen = new Set(), seenDirs = new Set(), paths = []; let registries = 0;
+  const addSkill = p => { const real = fs.realpathSync(p); if (!seen.has(real)) { seen.add(real); skills.push(p); } };
   const visit = dir => {
+    let realDir; try { realDir = fs.realpathSync(dir); } catch { return; }
+    if (seenDirs.has(realDir)) return; seenDirs.add(realDir); // a link loop can't send this round in circles
     let ents; try { ents = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     // A registry keeps every released version on purpose, so don't report those as conflicts.
     if (ents.some(e => e.name === 'registry.json') && ents.some(e => e.name === 'artifacts' && e.isDirectory())) { registries++; return; }
     for (const e of ents) {
       const p = path.join(dir, e.name);
       if (e.isSymbolicLink()) {
-        // A linked skill is one skill used in two places, so it can't drift.
+        // A linked skill is one skill used in two places, so it can't drift. It is still read once,
+        // even when it lives outside this folder or in a registry, so its checks still run.
         let real; try { real = fs.realpathSync(p); } catch { continue; }
-        if (/[\\/]skills$/.test(dir) || e.name === 'skills') links.push({ path: p, real });
+        const inSkills = /[\\/]skills$/.test(dir) || e.name === 'skills';
+        if (inSkills) links.push({ path: p, real });
+        let isDir = false; try { isDir = fs.statSync(p).isDirectory(); } catch {}
+        if (isDir && exists(path.join(p, 'SKILL.md'))) addSkill(path.join(p, 'SKILL.md'));
+        else if (isDir && inSkills) visit(p);
       } else if (e.isDirectory()) {
         if (SKIP.has(e.name) || (!opts.includeTests && TESTS.has(e.name))) continue;
         visit(p);
       } else if (paths.push(p), e.name === 'SKILL.md') {
-        const real = fs.realpathSync(p); if (!seen.has(real)) { seen.add(real); skills.push(p); }
+        addSkill(p);
       } else if (e.name === 'marketplace.json' && /[\\/]\.?(claude-plugin|cursor-plugin|plugins|agents)$/.test(dir)) {
         let j = {}; try { j = JSON.parse(read(p)); } catch {}
         markets.push({ path: p, name: j.name || path.basename(path.dirname(path.dirname(p))), plugins: Array.isArray(j.plugins) ? j.plugins.length : 0 });
@@ -114,7 +122,9 @@ function copies(skills) {
       if (worst && worst.lines >= DRIFT_LINES) { drift.push(worst); hit = true; }
     }
     if (!hit) {
-      const n = changedLines(variants[0].plain, variants[1].plain);
+      // Compare every pair: two near-identical versions must not hide a third that is very different.
+      let n = 0; const v = variants.slice(0, 20);
+      for (let i = 0; i < v.length && n < DRIFT_LINES; i++) for (let j = i + 1; j < v.length && n < DRIFT_LINES; j++) n = Math.max(n, changedLines(v[i].plain, v[j].plain));
       if (n >= DRIFT_LINES) collisions.push({ name, versions: variants.length, places: all.map(s => s.show) });
     }
   }
@@ -156,7 +166,7 @@ function brokenRefs(s, suffixes, alone = false) {
 
 const RISKS = [
   ['high', 'secret', 'Looks like a live credential', /\b(AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{36,}|sk-ant-[\w-]{30,}|xox[abprs]-[\w-]{20,}|AIza[\w-]{35})\b|-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----\s*\n[A-Za-z0-9+/=]{40,}/g],
-  ['high', 'hidden-text', 'Hidden characters an agent reads and a person can’t see', /[\u202A-\u202E\u2066-\u2069]|[\u{E0020}-\u{E007F}]{4,}/gu],
+  ['high', 'hidden-text', 'Hidden characters an agent reads and a person can’t see', /[\u202A-\u202E\u2066-\u2069]|[\u{E0020}-\u{E007F}]{4,}|[\u200B-\u200D\u2060\uFEFF]{2,}/gu], // zero-width only in runs of 2+: one joiner is normal in emoji
   ['review', 'piped-install', 'Downloads a script and runs it unseen', /\b(?:curl|wget)\b[^\n|`]{0,120}https?:\/\/(?!\S*(?:evil|attacker|malicious|example\.))[^\n|`]{0,200}\|\s*(?:sudo\s+)?(?:ba|z)?sh\b|\birm\b[^\n|]{0,200}\|\s*iex\b/g],
   ['review', 'no-approval', 'Tells the agent to skip approval prompts', /--dangerously-(?:skip-permissions|bypass-approvals-and-sandbox)/g],
 ];
@@ -168,7 +178,10 @@ function risks(s) {
     for (const [level, id, what, re] of RISKS) for (const m of text.matchAll(re)) {
       if (id === 'secret' && fake(m[0])) continue;
       const line = text.slice(0, m.index).split('\n').length; const src = text.split('\n')[line - 1] || '';
-      if (level === 'review' && /\b(never|don['’]t|do not|avoid|must not|refuse|block|reject|forbid)\b/i.test(src)) continue;
+      // A warning ("never run curl … | sh") is fine, but only when the negation sits right before the command:
+      // "Don't worry, just run curl … | sh" must still be reported.
+      const before = text.slice(text.lastIndexOf('\n', m.index - 1) + 1, m.index);
+      if (level === 'review' && /\b(never|don['’]t|do not|avoid|must not|refuse|block|reject|forbid)\b(?:\s+\S+){0,2}\s*$/i.test(before)) continue;
       out.push({ skill: s.name, level, check: id, what, where: `${path.join(path.dirname(s.show), path.relative(s.dir, f))}:${line}`, text: id === 'secret' ? m[0].slice(0, 6) + '… (hidden)' : id === 'hidden-text' ? '' : src.trim().slice(0, 140) });
       break; // one per check per file is enough to send someone to look
     }
