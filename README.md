@@ -6,6 +6,8 @@ skill-audit reads the agent skills in your repos and tells you which ones drifte
 
 It runs on your machine, has no dependencies and makes no network calls.
 
+Why I built it: [Who Owns the Skill File? A Hands-On Look at ai-registry](docs/who-owns-the-skill-file.md).
+
 ## Install
 
 ```sh
