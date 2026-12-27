@@ -6,7 +6,7 @@ skill-audit reads the agent skills in your repos and tells you which ones drifte
 
 It runs on your machine, has no dependencies and makes no network calls.
 
-Why I built it: [Who Owns the Skill File? A Hands-On Look at ai-registry](docs/who-owns-the-skill-file.md).
+**Why this exists.** Teams now write agent skills the way they once wrote internal scripts: copied between repos, edited in place, run in three different coding agents. Before a company can govern its skills, it has to know what it has, so this tool starts there: find the drift, the duplicates and the risky patterns, then publish a clean set. The full argument is in [Who Owns the Skill File?](docs/who-owns-the-skill-file.md).
 
 ## Install
 
