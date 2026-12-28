@@ -59,4 +59,4 @@ aireg publish team-set/* --to ./team-registry/shared -y
 node --test
 ```
 
-Made by [Juhi Parekh](https://juhiparekh.com). An independent project, not affiliated with Atlan. MIT license.
+Made by [Juhi Parekh](https://juhiparekh.com). An independent project. MIT license.
