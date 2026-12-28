@@ -6,9 +6,13 @@ I couldn't tell you which version of my own recruiting agent was running.
 
 In September I fixed a bug in a skill that syncs my job pipeline into Notion. The fix lived on my laptop. The copy my scheduled job actually ran lived in Claude's cloud, and I never re-uploaded it. Two copies, one name, no way to tell them apart without opening both.
 
-That's one person with fifteen skills. Now picture a 2,000-person company where every team writes skills and agents, passes them around in Slack, and runs them in three different coding agents. Nobody knows which copy is live, who approved it, or what it's allowed to touch.
+That's one person with fifteen skills. Now picture a 2,000-person company where every team writes skills and agents, passes them around in Slack, and runs them in three different coding agents. How do you know which copy is live, who approved it, or what it's allowed to touch?
 
-That's the problem [ai-registry](https://github.com/atlan-oss/ai-registry) is going after. Atlan, the data catalog company, open-sourced it at its Context Conference: an open spec for "agent registries" plus a CLI called `aireg`. I installed it and ran it. Here's what I found and where I think it goes.
+I wanted to see how prevalent this problem was beyond my own setup. In an exploratory scan of 47 public GitHub repositories maintaining skills for two AI tools, I found that 13 (28%) had versions that didn't match. Not every difference is necessarily a defect, and this isn't a representative sample of enterprises. But it is an early signal of a problem that could compound as AI adoption scales.
+
+Agent skills are starting to behave like software dependencies, without the same lifecycle management infrastructure. That's the problem [ai-registry](https://github.com/atlan-oss/ai-registry) is going after. Atlan, the data catalog company, open-sourced it at its Context Conference: an open spec for "agent registries" plus a CLI called `aireg`. 
+
+I installed it, ran it and built a complementary open-source tool, skill-audit, to explore the problem further. Here's what I found and where I think this layer goes.
 
 ## What it actually does
 
@@ -28,17 +32,21 @@ Not me. For one person on one laptop, the payoff is thin. The skills I care most
 
 The buyer is a platform or AI-enablement lead at a large company that has already lost track. Their question isn't "how do I install a skill." It's "what is every agent in this company allowed to do, which version is running on which machine, and who signed off?" That's an audit question, and audit questions get budget.
 
+The interesting adoption window may be before these companies build their own internal registry, when the fragmentation is already painful but the infrastructure decision hasn't been made.
+
 ## The real tension: who should own this layer
 
 The obvious objection: why doesn't Anthropic, or OpenAI, or GitHub just build this?
 
-Partly they have. Claude Team and Enterprise admins can already push skills to the whole company and require review before anything gets published. Claude Code has plugin marketplaces that install from git. AWS has its own agent registry. For a company that runs only Claude, "governance" isn't a gap anymore.
+Partly they have. Claude Team and Enterprise admins can already push skills to the whole company and require review before anything gets published. Claude Code has plugin marketplaces that install from git. AWS has its own agent registry. For a company that runs only Claude, "governance" isn't a gap anymore. 
 
-But almost no large company runs only one agent. Engineers pick Claude Code, Codex or Cursor, and the company standardizes on none of them. No model vendor is going to build a store whose main feature is making it easy to leave for a competitor. Portability has to come from someone without a horse in the race.
+But almost no large company runs only one agent. Engineers may use Claude Code, Codex or Cursor, while business teams use entirely different agent platforms. Model vendors have an incentive to make skills easier to build, distribute and manage within their ecosystems. They have less incentive to make switching between competing ecosystems frictionless. That's where a neutral infrastructure layer has a potential advantage.
 
-There's precedent. Anthropic handed MCP to the Linux Foundation's Agentic AI Foundation in December 2025, and the Agent Skills format followed in October 2026. The file formats already have a neutral home. What doesn't exist yet is a neutral layer above them: versions, owners, approvals, rollbacks. That's the gap ai-registry is aiming at.
+There's precedent. Anthropic handed MCP to the Linux Foundation's Agentic AI Foundation in December 2025, and the Agent Skills format followed in October 2026. 
 
-And Atlan's angle shows up right in the example registry. Next to the skill and the agent sat a "semantic model," a definition of business metrics. That's Atlan's core product. The bet isn't really "a package manager for skills." It's that agents and the data definitions they depend on should be governed in the same place, and Atlan already owns the second half.
+The file formats already have a neutral home. What doesn't exist yet is a neutral interoperable lifecycle layer above them: versions, owners, approvals, rollbacks. That's the gap ai-registry is aiming at.
+
+And Atlan's angle shows up right in the example registry. Next to the skill and the agent sat a "semantic model," a definition of business metrics. That's Atlan's core product. The bet isn't really "a package manager for skills." It's that agents and the business context they depend on should be governed together. A skill that calculates revenue is only as trustworthy as the revenue definition it uses. Versioning the skill without governing its underlying context solves only part of the problem.
 
 The risk is just as clear. If the vendors add version pinning and org-wide rollout to their own stores, "good enough inside one vendor" beats "neutral but separate." Standards don't win on correctness. They win when the second and third big player adopt them. Right now ai-registry has one company behind it.
 
@@ -48,14 +56,17 @@ Whoever ends up owning this layer, whether that's Atlan, a model vendor or someo
 
 **1. Sell the alarm before the installer:** Installing a skill is already easy enough: copy a folder, or use the tools your coding agent ships with. What no company can answer today is "which version of our payments skill is everyone running, and did anyone approve it?" Security and compliance teams worry about that question, and they have budget. Show them the problem first. Once they see it, adopting a registry to fix it is the easy part.
 
-I built a small version of this to test the idea: [skill-audit](https://github.com/juhip/skill-audit). It scans the skills in your repos and reports copies that drifted apart between tools, skills that share a name but not content, links to files that don't exist, and patterns worth a security look. Then it gathers the clean ones and hands them to `aireg publish`. On my own 70 skills it flagged one piped install worth a second look and 10 duplicate copies left behind by a sync glitch. Testing it against an aireg project also exposed a bug in my own tool: skills installed as links were invisible to the audit. Version 0.1.1 fixes that. It only scans folders on one machine, though. The version a company would pay for sees every laptop.
+I built a small version of this to test the idea: [skill-audit](https://github.com/juhip/skill-audit). It scans the skills in your repos and reports copies that drifted apart between tools, skills that share a name but not content, links to files that don't exist, and patterns worth a security look. Then it gathers the clean ones and hands them to `aireg publish`. On my own 70 skills it flagged one piped install worth a second look and 10 duplicate copies left behind by a sync glitch. Testing it against an aireg project also exposed a bug in my own tool: skills installed as links were invisible to the audit. Version 0.1.1 fixes that. The tool currently scans folders accessible on one machine. The enterprise opportunity is to extend thatvisibility across the organization's skill inventory, including different repositories, machines and agent runtimes.
 
-**2. Let agents ask the registry directly:** A registry has two audiences: admins who manage it, and agents that use what's in it. Build for the agents first. Through MCP, an agent could ask in the middle of a task, "is there an approved skill for refunds, and what's the latest version?" and use it on the spot, with nothing installed ahead of time. Every agent that speaks MCP would work with it from day one. Admins log in now and then. Agents use skills all day. (ai-registry's roadmap lists both an MCP server and an admin-facing catalog API. I'd ship the MCP server first.)
+**2. Let agents ask the registry directly:** A registry has two audiences: admins who manage it, and agents that use what's in it. Build for the agents first. Through MCP, an agent could ask in the middle of a task, "is there an approved skill for refunds, and what's the latest version?" and use it on the spot. Instead of relying entirely on skills installed ahead of time, agents could discover and retrieve approved capabilities at runtime, subject to their permissions and execution environment.
+This changes the registry from a distribution mechanism into a discovery layer for enterprise capabilities.Every agent that speaks MCP would work with it from day one. Admins log in now and then. Agents use skills all day. (ai-registry's roadmap lists both an MCP server and an admin-facing catalog API. I'd ship the MCP server first.)
 
-**3. Publish into the vendor stores instead of competing with them:** The biggest threat to any neutral registry is Anthropic, OpenAI and Cursor making their own skill stores good enough. So don't compete with them. Let one aireg publish push the approved version into Claude's org skills, a Claude Code marketplace, and Cursor at once. The registry stays the source of truth, and the vendor stores become delivery channels. That turns the biggest threat, vendors building their own stores, into distribution. Music already works this way. A band uploads an album once, and a distributor sends it to Spotify, Apple Music and YouTube.
+**3. Publish into the vendor stores instead of competing with them:** The biggest threat to any neutral registry is Anthropic, OpenAI and Cursor making their own skill stores good enough. So don't compete with them. Integrate with them. Imagine one publishing workflow (aireg publish) that pushes an approved skill version into Claude's org skills, a Claude Code marketplace, and Cursor at once. The registry stays the source of truth, and the vendor stores become distribution channels. That turns the biggest competitive threat into a potential distribution advantage. Music already works this way. A band uploads an album once, and a distributor sends it to Spotify, Apple Music and YouTube.
 
 ## Verdict
 
-Right problem, early product. The lock file and the one-copy linking are good engineering, and the semantic-model angle gives Atlan a reason to exist that a model vendor can't copy. Whether it matters comes down to one question: do companies keep mixing coding agents, or standardize on one? If they mix, someone needs to own the neutral layer, and this is a credible first attempt. If they standardize, the vendor's own store wins and this stays a nice spec.
+Right problem, early product. The lock file and single-copy approach are good engineering, and the semantic-model angle gives Atlan a differentiated starting point.
 
-The signal I'm watching: whether any coding-agent vendor, or a second company of Atlan's size, ships support for the spec in the next six months. That tells you whether it becomes a standard or stays one company's project.
+Whether this becomes a meaningful infrastructure layer largely depends on how enterprises adopt AI: do they continue mixing agents and model providers, or consolidate around a handful of ecosystems? If they mix, the need for neutral infrastructure becomes more compelling. If they standardize, native vendor tooling may be sufficient.
+
+The signal I'm watching: whether any coding-agent vendor, or a second company of Atlan's size, ships support for the spec in the next six months. That will tell us whether ai-registry becomes an ecosystem standard or remains one company's project.
