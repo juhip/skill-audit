@@ -8,7 +8,7 @@ In September I fixed a bug in a skill that syncs my job pipeline into Notion. Th
 
 That's one person with fifteen skills. Now picture a 2,000-person company where every team writes skills and agents, passes them around in Slack, and runs them in three different coding agents. Nobody knows which copy is live, who approved it, or what it's allowed to touch.
 
-That's the problem [ai-registry](https://github.com/atlan-oss/ai-registry) is going after. Atlan, the data catalog company, open-sourced it at its Context Conference in late October: an open spec for "agent registries" plus a CLI called `aireg`. It's v0.1, Apache 2.0, and about 200 GitHub stars old. I installed it and ran it. Here's what I found and where I think it goes.
+That's the problem [ai-registry](https://github.com/atlan-oss/ai-registry) is going after. Atlan, the data catalog company, open-sourced it at its Context Conference in late October: an open spec for "agent registries" plus a CLI called `aireg`. I installed it and ran it. Here's what I found and where I think it goes.
 
 ## What it actually does
 
