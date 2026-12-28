@@ -69,4 +69,4 @@ Right problem, early product. The lock file and single-copy approach are good en
 
 Whether this becomes a meaningful infrastructure layer largely depends on how enterprises adopt AI: do they continue mixing agents and model providers, or consolidate around a handful of ecosystems? If they mix, the need for neutral infrastructure becomes more compelling. If they standardize, native vendor tooling may be sufficient.
 
-The signal I'm watching: whether any coding-agent vendor, or a second company of Atlan's size, ships support for the spec in the next six months. That will tell us whether ai-registry becomes an ecosystem standard or remains one company's project.
+The signal I'm watching: whether any coding-agent vendor, or a second company of Atlan's size, ships support for the spec in the next six months. That will tell us whether ai-registry becomes an ecosystem standard.
